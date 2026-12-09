@@ -11,8 +11,6 @@ var player: Player
 var camera: Camera2D
 var enemies_remaining: int = 0
 var total_enemies: int = 0
-var targets_hit: int = 0
-var total_targets: int = 0
 
 var _weapon_label: Label
 var _ammo_label: Label
@@ -31,7 +29,7 @@ func _process(delta: float) -> void:
 		get_tree().reload_current_scene()
 		return
 	if player and not player.is_dead:
-		if enemies_remaining <= 0 and targets_hit >= total_targets and player.global_position.x >= EXTRACT_X:
+		if enemies_remaining <= 0 and player.global_position.x >= EXTRACT_X:
 			get_tree().change_scene_to_file("res://scenes/ScudCanyon.tscn")
 			return
 	if player and camera:
@@ -59,9 +57,9 @@ func _build_world() -> void:
 		wc.position = Vector2(wx, 200.0)
 		body.add_child(wc)
 
-	# Multi-tiered bunker platforms
+	# Multi-tiered bunker platforms (jumpable heights)
 	for bx in [520.0, 1180.0, 1860.0, 2540.0]:
-		for tier_y in [GROUND_Y - 105.0, GROUND_Y - 210.0]:
+		for tier_y in [GROUND_Y - 82.0, GROUND_Y - 160.0]:
 			var pc := CollisionShape2D.new()
 			var ps := RectangleShape2D.new()
 			ps.size = Vector2(260.0, 14.0)
@@ -90,17 +88,17 @@ func _build_entities() -> void:
 	m870.position = Vector2(280.0, GROUND_Y)
 	add_child(m870)
 
-	# Radar dish targets on upper bunker tiers
+	# Enemies on upper bunker tiers
 	for rx in [520.0, 1180.0, 1860.0, 2540.0]:
-		var t := Target.new()
-		t.kind = Target.TargetKind.ELEVATED_PLATE
-		t.position = Vector2(rx, GROUND_Y - 215.0)
-		total_targets += 1
-		t.target_hit.connect(func(_tgt):
-			targets_hit += 1
+		var upper_e := EnemyAK47.new()
+		upper_e.position = Vector2(rx, GROUND_Y - 167.0)
+		total_enemies += 1
+		enemies_remaining += 1
+		upper_e.enemy_died.connect(func():
+			enemies_remaining = maxi(0, enemies_remaining - 1)
 			_update_objectives()
 		)
-		add_child(t)
+		add_child(upper_e)
 
 	for ex in [600.0, 1120.0, 1780.0, 2460.0, 2940.0]:
 		var e := EnemyAK47.new()
@@ -163,17 +161,17 @@ func _build_hud() -> void:
 
 func _update_objectives() -> void:
 	if _obj_label:
-		_obj_label.text = "RADAR BUNKER\nHostiles: %d / %d\nRadar Dishes: %d / %d" % [
-			total_enemies - enemies_remaining, total_enemies, targets_hit, total_targets
+		_obj_label.text = "RADAR BUNKER\nHostiles: %d / %d" % [
+			total_enemies - enemies_remaining, total_enemies
 		]
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, LEVEL_WIDTH, 720), Color("#26282A"))
 	for bx in [520.0, 1180.0, 1860.0, 2540.0]:
-		draw_rect(Rect2(bx - 130, GROUND_Y - 210, 16, 210), Color("#46494D"))
-		draw_rect(Rect2(bx + 114, GROUND_Y - 210, 16, 210), Color("#46494D"))
-		draw_rect(Rect2(bx - 130, GROUND_Y - 112, 260, 14), Color("#585C60"))
-		draw_rect(Rect2(bx - 130, GROUND_Y - 217, 260, 14), Color("#585C60"))
+		draw_rect(Rect2(bx - 130, GROUND_Y - 160, 16, 160), Color("#46494D"))
+		draw_rect(Rect2(bx + 114, GROUND_Y - 160, 16, 160), Color("#46494D"))
+		draw_rect(Rect2(bx - 130, GROUND_Y - 89, 260, 14), Color("#585C60"))
+		draw_rect(Rect2(bx - 130, GROUND_Y - 167, 260, 14), Color("#585C60"))
 	draw_rect(Rect2(0, GROUND_Y, LEVEL_WIDTH, 200), Color("#383A3D"))
 	draw_line(Vector2(EXTRACT_X, GROUND_Y), Vector2(EXTRACT_X, GROUND_Y - 75), Color("#888"), 3.0)
-	draw_rect(Rect2(EXTRACT_X, GROUND_Y - 75, 34, 18), Color("#C94A38") if (enemies_remaining > 0 or targets_hit < total_targets) else Color("#4FA65B"))
+	draw_rect(Rect2(EXTRACT_X, GROUND_Y - 75, 34, 18), Color("#C94A38") if enemies_remaining > 0 else Color("#4FA65B"))

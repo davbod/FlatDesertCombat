@@ -14,6 +14,8 @@ signal mg_aim_changed(angle_deg: int)
 var driver: Node2D = null
 var mg_aim_dir: Vector2 = Vector2.RIGHT
 var mg_aim_deg: int = 0
+var _mg_angle_rad: float = 0.0
+var _mg_facing: int = 1
 
 var _front_wheel: RigidBody2D
 var _rear_wheel: RigidBody2D
@@ -130,21 +132,30 @@ func _physics_process(delta: float) -> void:
 	if braking:
 		linear_velocity.x = move_toward(linear_velocity.x, 0.0, 280.0 * delta)
 
-	_update_mg_aim()
+	_update_mg_aim(delta)
 	if Input.is_action_pressed("shoot") and _fire_cd <= 0.0:
 		_fire_machine_gun()
 
+	# Run over enemies when driving at speed
+	if absf(linear_velocity.x) > 85.0:
+		var hit_dir := Vector2(signf(linear_velocity.x), -0.3).normalized()
+		for e in get_tree().get_nodes_in_group("enemy"):
+			if is_instance_valid(e) and absf(e.global_position.x - global_position.x) < 62.0 and absf(e.global_position.y - global_position.y) < 55.0:
+				if e.has_method("on_bullet_hit"):
+					e.on_bullet_hit(hit_dir, 120.0, e.global_position)
+
 	queue_redraw()
 
-func _update_mg_aim() -> void:
-	var ax := int(Input.is_action_pressed("aim_right")) - int(Input.is_action_pressed("aim_left"))
+func _update_mg_aim(delta: float) -> void:
+	if Input.is_action_pressed("aim_left"):
+		_mg_facing = -1
+	elif Input.is_action_pressed("aim_right"):
+		_mg_facing = 1
 	var ay := int(Input.is_action_pressed("aim_down")) - int(Input.is_action_pressed("aim_up"))
-	if ax == 0 and ay == 0:
-		ax = 1
-	var raw := Vector2(float(ax), float(ay)).normalized()
-	var snapped := roundf(raw.angle() / (PI / 4.0)) * (PI / 4.0)
-	mg_aim_dir = Vector2.from_angle(snapped).normalized()
-	var deg := int(round(rad_to_deg(snapped)))
+	if ay != 0:
+		_mg_angle_rad = clampf(_mg_angle_rad + float(ay) * 1.65 * delta, deg_to_rad(-65.0), deg_to_rad(35.0))
+	mg_aim_dir = Vector2(_mg_facing * cos(_mg_angle_rad), sin(_mg_angle_rad)).normalized()
+	var deg := int(round(rad_to_deg(mg_aim_dir.angle())))
 	if deg != mg_aim_deg:
 		mg_aim_deg = deg
 		mg_aim_changed.emit(mg_aim_deg)
