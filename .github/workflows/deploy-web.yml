@@ -1,0 +1,68 @@
+name: Deploy web build to GitHub Pages
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot and the web export templates
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          curl -fsSL -o SHA512-SUMS.txt "$base/SHA512-SUMS.txt"
+          grep -E "  Godot_v${GODOT_VERSION}_(linux.x86_64.zip|export_templates.tpz)$" SHA512-SUMS.txt > wanted.txt
+          test "$(wc -l < wanted.txt)" -eq 2
+          mv godot.zip "Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          mv templates.tpz "Godot_v${GODOT_VERSION}_export_templates.tpz"
+          sha512sum -c wanted.txt
+          unzip -q "Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot && chmod +x godot
+          tpl="$HOME/.local/share/godot/export_templates/${GODOT_VERSION/-/.}"
+          mkdir -p "$tpl"
+          unzip -q -j "Godot_v${GODOT_VERSION}_export_templates.tpz" 'templates/web_*' 'templates/version.txt' -d "$tpl"
+
+      - name: Import project and run the touch-control test
+        run: |
+          ./godot --headless --path . --import
+          timeout 120 ./godot --headless --path . res://tests/VerifyTouch.tscn -- --touch | tee test.log
+          grep -q ALL_TOUCH_TESTS_PASSED test.log
+
+      - name: Export web build
+        run: |
+          mkdir -p build
+          ./godot --headless --path . --export-release "Web" build/index.html
+          touch build/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build
+
+  deploy:
+    needs: export
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

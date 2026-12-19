@@ -194,7 +194,7 @@ func _physics_process(delta: float) -> void:
 
 	if _grenade_cooldown > 0.0:
 		_grenade_cooldown -= delta
-	if Input.is_key_pressed(KEY_G) and _grenade_cooldown <= 0.0 and grenades > 0:
+	if Input.is_action_pressed("throw_grenade") and _grenade_cooldown <= 0.0 and grenades > 0:
 		_throw_grenade()
 
 	if Input.is_action_just_pressed("interact") and _nearby_vehicle != null:

@@ -37,7 +37,9 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _mission_failed and _restart_delay <= 0.0:
-		if event is InputEventKey and event.pressed and not event.echo:
+		var is_key: bool = event is InputEventKey and event.pressed and not event.echo
+		var is_tap: bool = (event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)) and event.pressed
+		if is_key or is_tap:
 			get_tree().reload_current_scene()
 
 func _process(delta: float) -> void:
